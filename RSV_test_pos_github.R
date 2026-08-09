@@ -11,6 +11,7 @@ library(future)
 library(furrr)
 library(progressr)
 library(tictoc)
+library(MASS)
 
 detach("package:future", unload = TRUE)
 library(future)
@@ -155,14 +156,14 @@ rsv_test_status_pos_covs <- rsv_test_status_pos %>% mutate(test_setting = ifelse
 rsv_test_status_pos_covs$test_setting = factor(rsv_test_status_pos_covs$test_setting)
 
 
-rsv_test_status_pos_covs$age_group <- cut(rsv_test_status_pos_covs$age, c(0, 1, 4, 64, Inf), 
-                                   c("0-1", "2-4", "5-64", "65+"), include.lowest = T)
+rsv_test_status_pos_covs$age_group <- cut(rsv_test_status_pos_covs$age, c(0, 2, 17, 64, Inf), 
+                                   c("0-2", "2-17", "18-64", "65+"), include.lowest = T)
 table(rsv_test_status_pos_covs$age, rsv_test_status_pos_covs$age_group)
 rsv_test_status_pos_covs$age_group <- factor(rsv_test_status_pos_covs$age_group)
 
 
 rsv_test_status_pos_covs <- rsv_test_status_pos_covs %>% mutate(type_of_test = ifelse(PROCDESC %in% c("INFLUENZA A, INFLUENZA B AND RSV, MULTIPLEX PCR", "RESPIRATORY PATHOGEN PANEL W COVID-19, MULTIPLEX NAA"), "Molecular", "Antigen/Non-Molecular"), NA)
-table(rsv_covariate_dat$type_of_test, useNA = "ifany")
+table(rsv_test_status_pos_covs$type_of_test, useNA = "ifany")
 rsv_test_status_pos_covs$type_of_test <- factor(rsv_test_status_pos_covs$type_of_test)
 
 
@@ -177,7 +178,11 @@ rsv_first_ARI_obs_pos_covs <- sum(rsv_test_status_pos_covs$status == 1)
 rsv_time_from_first_ARI_covs_point_estimate <- point_changepoint_ari_covariate(rsv_test_status_pos_covs,run_changepoint_model_penalty_2cp_first_ARI_covariates)
 
 #### now bootstrap 1000 samples to get error
-rsv_time_from_first_ARI_bootstrap_covs <- run_parallel_bootstrap(rsv_test_status_pos_covs, bootstrap_function = bootstrap_changepoint_ari_covariate, changepoint_function = run_changepoint_model_penalty_2cp_first_ARI_covariates, iterations = 1000, observed_pos = rsv_first_ARI_obs_pos_covs)
+rsv_time_from_first_ARI_bootstrap_covs <- run_parallel_bootstrap(rsv_test_status_pos_covs, 
+                                                                 bootstrap_function = bootstrap_changepoint_ari_covariate, 
+                                                                 changepoint_function = run_changepoint_model_penalty_2cp_first_ARI_covariates, 
+                                                                 iterations = 1000, 
+                                                                 observed_pos = rsv_first_ARI_obs_pos_covs)
 
 rsv_time_from_first_ARI_bootstrap_covs
 
@@ -223,8 +228,8 @@ rsv.sym.test.setting.only.test <- rsv.sym.test.setting %>% filter((RSV_A %in% c(
 
 rsv_time_from_sym_dat <- rsv.sym.test.setting.only.test %>% mutate(time_from_sym = sym_onset_days_event * -1) %>% mutate(time_from_sym_clean = time_from_sym) %>% filter(!is.na(time_from_sym_clean))
 
-rsv_time_from_sym_dat$age_group <- cut(rsv_time_from_sym_dat$age, c(0, 1, 4, 64, Inf), 
-                                   c("0-1", "2-4", "5-64", "65+"), include.lowest = T)
+rsv_time_from_sym_dat$age_group <- cut(rsv_time_from_sym_dat$age, c(0, 2, 17, 64, Inf), 
+                                   c("0-2", "2-17", "18-64", "65+"), include.lowest = T)
 table(rsv_time_from_sym_dat$age, rsv_time_from_sym_dat$age_group)
 rsv_time_from_sym_dat$age_group <- factor(rsv_time_from_sym_dat$age_group)
 
@@ -251,7 +256,7 @@ table(rsv_time_from_sym_dat$status)
 
 
 #### get point estimate with no covariates
-rsv_time_from_sym_point_estimate <- point_changepoint_sym(rsv_time_from_sym_dat, run_changepoint_model_penalty_2cp_sym_onset)
+rsv_time_from_sym_point_estimate <- point_changepoint_sym_4day(rsv_time_from_sym_dat, run_changepoint_model_penalty_2cp_sym_onset)
 
 
 ###############
@@ -261,7 +266,10 @@ rsv_time_from_sym_point_estimate <- point_changepoint_sym(rsv_time_from_sym_dat,
 ###############
 rsv_sym_obs_pos <- sum(rsv_time_from_sym_dat$status == 1)
 
-rsv_time_from_sym_bootstrap <- run_parallel_bootstrap(rsv_time_from_sym_dat, bootstrap_function = bootstrap_changepoint_sym, changepoint_function = run_changepoint_model_penalty_2cp_sym_onset, iterations = 1000, observed_pos = rsv_sym_obs_pos)
+rsv_time_from_sym_bootstrap <- run_parallel_bootstrap(rsv_time_from_sym_dat, 
+                                                      bootstrap_function = bootstrap_changepoint_sym_4day, 
+                                                      changepoint_function = run_changepoint_model_penalty_2cp_sym_onset, 
+                                                      iterations = 1000, observed_pos = rsv_sym_obs_pos)
 
 
 rsv_time_from_sym_bootstrap
@@ -281,12 +289,19 @@ save(rsv_time_from_sym_bootstrap, file = "~/Desktop/rsv_time_from_sym_bootstrap"
 
 #### first get a point estimate
 
-rsv_time_from_sym_covs_point_estimate <- point_changepoint_sym_covariate(rsv_time_from_sym_dat, run_changepoint_model_penalty_2cp_sym_onset_covariates)
+rsv_time_from_sym_covs_point_estimate <- point_changepoint_sym_covariate_4day(rsv_time_from_sym_dat, run_changepoint_model_penalty_2cp_sym_onset_covariates)
 
 #### now bootstrap 1000 samples to get error
-rsv_time_from_sym_bootstrap_covs_1 <- run_parallel_bootstrap(rsv_time_from_sym_dat, bootstrap_function = bootstrap_changepoint_sym_covariate, changepoint_function = run_changepoint_model_penalty_2cp_sym_onset_covariates, iterations = 500, observed_pos = rsv_sym_obs_pos)
+rsv_time_from_sym_bootstrap_covs_1 <- run_parallel_bootstrap(rsv_time_from_sym_dat, 
+                                                             bootstrap_function = bootstrap_changepoint_sym_4day, 
+                                                             changepoint_function = run_changepoint_model_penalty_2cp_sym_onset_covariates, 
+                                                             iterations = 500, observed_pos = rsv_sym_obs_pos)
 
-rsv_time_from_sym_bootstrap_covs_2 <- run_parallel_bootstrap(rsv_time_from_sym_dat, bootstrap_function = bootstrap_changepoint_sym_covariate, changepoint_function = run_changepoint_model_penalty_2cp_sym_onset_covariates, iterations = 500, observed_pos = rsv_sym_obs_pos)
+rsv_time_from_sym_bootstrap_covs_2 <- run_parallel_bootstrap(rsv_time_from_sym_dat, 
+                                                             bootstrap_function = bootstrap_changepoint_sym_4day, 
+                                                             changepoint_function = run_changepoint_model_penalty_2cp_sym_onset_covariates, 
+                                                             iterations = 500, 
+                                                             observed_pos = rsv_sym_obs_pos)
 
 rsv_time_from_sym_bootstrap_covs <- rbind(rsv_time_from_sym_bootstrap_covs_1, rsv_time_from_sym_bootstrap_covs_2)
 
